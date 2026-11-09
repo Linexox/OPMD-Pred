@@ -4,7 +4,7 @@ import { shouldRefreshConnection } from './connection-defaults'
 export type Asset = { id: string; name: string; kind: string }
 export type Visit = { id: string; patient_id: string; scenario: string; site: string; visit_date: string; symptoms: string; revision: number; status: string; task_id: string; payload: Record<string, any>; photo: Asset | null; cell_images: Asset[]; methylation_genes?: Record<string, number | null>; reports: Asset[]; feedback: string; reviewer: string; quality: { messages?: string[] }; feedback_history: any[] }
 export type Task = { id: string; patient_id: string; visit_id: string; source_date: string; site: string; kind: string; note: string; due: string; status: string; requested_items: string[]; submission_id: string }
-export type ModelInputName = 'image' | 'history' | 'tct' | 'dna' | 'methylation'
+export type ModelInputName = 'image' | 'cell_images' | 'history' | 'tct' | 'dna' | 'methylation'
 export type InputContribution = { modality: ModelInputName; label: string; present: boolean; value: number }
 export type ExplanationTarget = { id: string; label: string; value: number; reference_value: number; contributions: InputContribution[]; residual: number; interactions?: { first: ModelInputName; second: ModelInputName; value: number }[] }
 export type DecisionCheck = ExplanationTarget & { threshold: number; passed: boolean }

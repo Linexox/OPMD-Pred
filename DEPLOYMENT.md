@@ -112,7 +112,7 @@ PY
 .venv/bin/python apps/server/binary_linux_service.py
 ```
 
-- 模型清单：默认加载 `models/app/binary-mean/manifest.json`；若存在 `runtime/binary-model-manifest.txt`，则按该文件指定的相对路径加载。
+- 模型选择：`runtime/model-mode.txt` 为 `cell-pretrained` 时加载外部甲基化与脱落细胞图像预训练主力模型。为 `binary` 或未启用该模式时，默认加载 `models/app/binary-mean/manifest.json`，若存在 `runtime/binary-model-manifest.txt`，则按该文件指定的相对路径加载。
 - 监听地址：默认监听 `127.0.0.1:8765`。运行数据（`records.sqlite3` 与上传附件）保存在 `runtime/`。
 
 ### 4. 健康检查

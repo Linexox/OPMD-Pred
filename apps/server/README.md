@@ -6,7 +6,7 @@
 
 | 使用位置 | 入口和模型 |
 | --- | --- |
-| Linux线上服务 | launch-linux.sh；model-mode.txt为binary时运行binary_linux_service.py，活动清单由runtime/binary-model-manifest.txt选择，当前为models/app/binary-mean/manifest.json |
+| Linux线上服务 | launch-linux.sh；远程当前由model-mode.txt的cell-pretrained模式运行外部预训练主力模型，binary模式运行models/app/binary-mean/manifest.json |
 | Windows本机开发服务 | launch.ps1，或医工目录的启动手机APP服务.cmd；仍使用models.local.json配置的旧三分类 |
 
 Linux主模型是五个完整ResNet-18＋TabPFN＋Transformer二分类模型，各占20%汇总预测，训练Dropout为0.1。固定推理实现位于binary_runtime，当前参数包为models/app/binary-mean，每个完整模型使用自己的5份TabPFN参考，共25份；不是只平均表格分支。单模型旧包models/app/binary仍保留原位置用于恢复。正式推理不依赖checks目录。

@@ -63,7 +63,11 @@ def validate_payload(payload):
     if count is not None and total is not None and count > total:
         raise ValueError('DNA异常细胞数不能大于总数')
     result.update(dna_count=count, dna_total=total, dna_threshold=threshold)
-    result['dna_ratio'] = count / total if count is not None and total and threshold is not None else None
+    # The abnormal-cell ratio is determined by the two cell counts.  The DI
+    # threshold is an optional report descriptor and must not make an entered
+    # count pair look missing.  Older models can still use the threshold when
+    # it is present; the current cell-pretrained model only consumes the ratio.
+    result['dna_ratio'] = count / total if count is not None and total else None
     result['methylation'] = number(result.get('methylation'), '甲基化总数')
     tct = result.get('tct')
     result['tct'] = '' if tct is None else str(tct).strip()
