@@ -15,7 +15,7 @@ from core import HISTORY, digest
 from grade_reference import grade_reference
 
 
-def binary_input_fingerprints(fields, photo_sha):
+def binary_input_fingerprints(fields, photo_sha, cell_sha256s=None, methylation_genes=None):
     """Record effective inputs without saving the raw report values a second time."""
     groups = {
         'history': {key: fields[key] for key, _, _ in HISTORY},
@@ -23,10 +23,14 @@ def binary_input_fingerprints(fields, photo_sha):
         'dna': fields['dna_report_abnormal_ratio'],
         'methylation': fields['methylation_total'],
     }
+    if cell_sha256s is not None:
+        groups['cell_images'] = sorted(cell_sha256s)
+        groups['methylation'] = methylation_genes or {}
     states = {'image': {'present': bool(photo_sha), 'sha256': photo_sha or hashlib.sha256(b'null').hexdigest(),
                         'source': 'verified_original_image'}}
     for name, value in groups.items():
-        present = any(v is not None for v in value.values()) if isinstance(value, dict) else value is not None
+        present = (any(v is not None for v in value.values()) if isinstance(value, dict)
+                   else bool(value) if isinstance(value, list) else value is not None)
         encoded = json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(',', ':')).encode('utf-8')
         states[name] = {'present': present, 'sha256': hashlib.sha256(encoded).hexdigest(), 'source': 'effective_binary_input'}
     return {'format': 'model-input-sha-v1', 'modalities': states}
@@ -62,7 +66,8 @@ class BinaryResearchEngine:
                 raise ValueError('细胞显微图路径不可用，请重新保存资料')
             cell_paths.append(candidate)
         genes = visit.get('methylation_genes') or {}
-        if hasattr(self.predictor, 'supports_cell_images'):
+        supports_cells = bool(getattr(self.predictor, 'supports_cell_images', False))
+        if supports_cells:
             output = self.predictor.predict(fields, photo, cell_images=cell_paths, methylation_genes=genes)
         else:
             output = self.predictor.predict(fields, photo)
@@ -99,7 +104,9 @@ class BinaryResearchEngine:
                 **({'dna_excluded_reason':'report_unusable'} if (visit.get('payload') or {}).get('dna_report_unusable') is True else {}),
                 'tct_check_status':tct_status,
                 **({'unknown_tct':tct_status == 'unknown'} if tct_status in ('known','unknown') else {}),
-                'model_inputs':{**binary_input_fingerprints(fields, image_sha), 'cell_images':{'present':bool(cell_paths),'count':len(cell_paths),'sha256': [digest(p) for p in cell_paths]}, 'methylation_genes':genes},
+                'model_inputs':{**binary_input_fingerprints(fields, image_sha,
+                    [digest(p) for p in cell_paths] if supports_cells else None, genes),
+                    'cell_images':{'present':bool(cell_paths),'count':len(cell_paths),'sha256': [digest(p) for p in cell_paths]}, 'methylation_genes':genes},
                 'input_context':{'visit_id':visit['id'], 'patient_id':visit.get('patient_id'),
                     'site':visit.get('site'), 'visit_date':visit.get('visit_date'),
                     'task_id':visit.get('task_id'), 'revision':visit['revision']}}

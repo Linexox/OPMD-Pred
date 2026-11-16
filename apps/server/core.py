@@ -249,8 +249,11 @@ class Store:
                 if sha not in hashes:
                     existing.append(self._copy(p, vid)); hashes.add(sha)
             report = json.dumps(existing, ensure_ascii=False)
-        if cell_image_sources:
-            existing_cells = {digest(self.root / p) for p in cell_images}
+        if cell_image_sources is not None:
+            # An omitted field preserves the saved selection; an explicit list
+            # replaces it, including an empty list when all images are removed.
+            cell_images = []
+            existing_cells = set()
             for source in cell_image_sources:
                 source_digest = digest(source)
                 if source_digest in existing_cells:
@@ -295,7 +298,7 @@ class Store:
                     raise ValueError('任务对应的提交版本已改变')
                 present = {'photo': bool(visit['image']), 'report': bool(json.loads(visit['report'] or '[]')),
                            'history': any(visit['payload'].get(k) is not None for k, _, _ in HISTORY),
-                           'cell_image': bool(json.loads(visit.get('cell_images') or '[]')),
+                           'cell_image': bool(visit.get('cell_images')),
                            'other': bool(visit['symptoms'].strip())}
                 missing = [k for k in task['requested_items'] if not present[k]]
                 if missing:

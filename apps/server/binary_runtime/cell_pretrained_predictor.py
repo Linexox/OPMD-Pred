@@ -1,5 +1,7 @@
 """Inference adapter for the migrated oral-cell pretrained research models."""
 import json
+import hashlib
+import inspect
 import sys
 import time
 from pathlib import Path
@@ -22,14 +24,20 @@ class CellPretrainedPredictor:
         self.device = torch.device(device)
         self.model_root = self.root / 'outputs/experiments/oral-cytology-transfer-20261106/sysu-attempt1/oral_pretrained'
         self.members = []
+        self._model_sha256s = {}
         for fold in range(5):
             path = self.model_root / f'fold{fold}/refit/classifier.pt'
+            self._record_model_file(path)
             artifact = torch.load(path, map_location='cpu', weights_only=True)
             model = Fusion(artifact['table_size'], artifact['config']).to(self.device).eval()
             model.load_state_dict(artifact['state'], strict=True)
             self.members.append((model, artifact))
         self.photo = self._load_photo_encoder()
         self.cell = self._load_cell_encoder()
+        identity = {'weights': self._model_sha256s, 'ensemble_weights': [.2] * 5,
+                    'implementation': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                    'fusion': hashlib.sha256(Path(inspect.getfile(Fusion)).read_bytes()).hexdigest()}
+        self.verified_model_fingerprint = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
         self.requires_binary_client = True
         self.supports_dna_report_unusable = True
         self.supports_cell_images = True
@@ -49,10 +57,15 @@ class CellPretrainedPredictor:
         }
         self.model_id = 'sysu-oral-cell-pretrained-mean5-seed42'
 
+    def _record_model_file(self, path):
+        with path.open('rb') as stream:
+            self._model_sha256s[path.relative_to(self.root).as_posix()] = hashlib.file_digest(stream, 'sha256').hexdigest()
+
     def _load_photo_encoder(self):
         from opmd_pred.model.resnet import ResNet18Encoder
         from opmd_pred.data.transforms import make_image_transform
         path = self.root / 'outputs/experiments/zenodo/first-step-supplement/classification/resnet18/balanced/seed42/attempt1/encoder.pt'
+        self._record_model_file(path)
         encoder = ResNet18Encoder(False).to(self.device)
         artifact = torch.load(path, map_location='cpu', weights_only=True)
         encoder.load_state_dict(artifact['state'], strict=True); encoder.eval(); encoder.requires_grad_(False)
@@ -61,6 +74,7 @@ class CellPretrainedPredictor:
 
     def _load_cell_encoder(self):
         path = self.root / 'outputs/experiments/oral-cytology-transfer-20261106/pretrain-attempt1/best.pt'
+        self._record_model_file(path)
         artifact = torch.load(path, map_location='cpu', weights_only=True)
         model = resnet18(weights=None); model.fc = nn.Identity(); state = artifact['model_state']
         state = {k: v for k, v in state.items() if not k.startswith('fc.')}

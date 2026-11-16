@@ -126,8 +126,8 @@ def create_app(root, token, model_config, research_engine=None):
                         s.db.execute('UPDATE mobile_assets SET name=? WHERE id=?', (name, aid))
         return {'id': aid, 'name': name or ('病损照片' if kind == 'photo' else Path(relative).name), 'kind': kind}
 
-    def public_visit(s, vid):
-        v = s.visit(vid)
+    def public_visit(s, vid, record=None):
+        v = dict(record) if record is not None else s.visit(vid)
         v['photo'] = asset(s, v['image'], 'photo') if v['image'] else None
         cell_paths = v.get('cell_images') or []
         if isinstance(cell_paths, str): cell_paths = json.loads(cell_paths)
@@ -136,7 +136,7 @@ def create_app(root, token, model_config, research_engine=None):
         v['methylation_genes'] = json.loads(genes) if isinstance(genes, str) else genes
         v['reports'] = [asset(s, p, 'report') for p in json.loads(v['report'] or '[]')]
         v['feedback_history'] = [{k: row[k] for k in ('revision', 'feedback', 'reviewer', 'reviewed')}
-                                 for row in s.feedback_history(vid)]
+                                 for row in s.feedback_history(vid) if row['revision'] <= v['revision']]
         for k in ('image', 'original_image', 'report'):
             v.pop(k, None)
         return v
@@ -199,6 +199,35 @@ def create_app(root, token, model_config, research_engine=None):
     def visit(vid: str):
         with store() as s:
             return public_visit(s, vid)
+
+    @app.get('/api/visits/{vid}/versions')
+    def visit_versions(vid: str, request: Request):
+        with store() as s:
+            current = s.visit(vid)
+            records = [(current, 'same_visit_revision')]
+            seen = {(vid, current['revision'])}
+            for row in s.db.execute('SELECT record FROM snapshots WHERE visit_id=? ORDER BY revision DESC,id DESC', (vid,)):
+                record = json.loads(row['record'])
+                key = (vid, record['revision'])
+                if key not in seen:
+                    records.append((record, 'same_visit_revision'))
+                    seen.add(key)
+            if current.get('task_id'):
+                task = s.task(current['task_id'])
+                if (task['kind'] == 'material' and task['submission_id'] == vid
+                        and task['patient_id'] == current['patient_id'] and task['visit_id'] != vid):
+                    source = s.db.execute('SELECT record FROM snapshots WHERE visit_id=? AND revision=? ORDER BY id DESC LIMIT 1',
+                                          (task['visit_id'], task['source_revision'])).fetchone()
+                    if source:
+                        records.append((json.loads(source['record']), 'material_task_source'))
+            versions = []
+            for record, relation in records:
+                analyses = [r for r in saved_runs(s, record['id']) if r['revision'] == record['revision']]
+                analysis = next((r for r in analyses if r['result'].get('status') == 'predicted'), None)
+                guard_binary_results(request, [analysis] if analysis else [])
+                versions.append(dict(public_visit(s, record['id'], record), relation=relation,
+                                     saved_at=record['updated'], analysis=analysis))
+            return versions
 
     @app.post('/api/photo-quality')
     async def photo_quality(request: Request):
@@ -414,7 +443,7 @@ def create_app(root, token, model_config, research_engine=None):
                 task = s.task(context['task_id'])
                 if task['kind'] == 'material' and task['submission_id'] == vid and task['patient_id'] == context.get('patient_id') and task['site'] == context.get('site'):
                     source_visit_id, source_revision = task['visit_id'], task['source_revision']
-            possible = [r for r in local_runs if r['id'] != current_run_id]
+            possible = [r for r in local_runs if r['revision'] < current['revision']]
             if source_visit_id and source_visit_id != vid:
                 possible += [r for r in saved_runs(s, source_visit_id) if r['revision'] == source_revision]
             guard_binary_results(request, [current, *possible])

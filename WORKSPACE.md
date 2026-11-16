@@ -9,7 +9,7 @@
 - 模型研究与APP的唯一开发目录：D:/.Workspace/医工/OPMD-Pred，分支master。
 - 当前研究主线：口腔照片ResNet-18＋GSE204943甲基化编码器＋外部脱落细胞ResNet-18＋普通表格网络＋Transformer二分类。入口scripts/research/run_pretraining_mainline.py；配置configs/research/pretraining_mainline.json。
 - 原codex/model-experiments工作树停止开发，源码与分支暂留；新增数据、权重、结果和报告已迁入主目录，不再依赖该工作树运行。
-- 人可直接使用的产物：仓库上级的交付成果。最新安装包为APP/口腔随访-1.3.9.apk。
+- 人可直接使用的产物：仓库上级的交付成果。最新安装包为APP/口腔随访-1.3.10.apk。
 - lnx当前服务使用五个外部细胞预训练的多模态模型，各占20%汇总概率，模型编号为sysu-oral-cell-pretrained-mean5-seed42。线上APP仍使用同一API协议，APK是否使用它取决于连接地址和服务口令。
 - Windows本机launch.ps1仍启动旧三分类开发服务；它没有安装线上全部二分类依赖，不应与线上成绩混称。
 

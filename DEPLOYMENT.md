@@ -37,7 +37,7 @@ npm run build   # 类型检查与前端构建
 
 ### 2. Android APK 打包
 
-- 现有安装包：`../交付成果/APP/口腔随访-1.3.9.apk`（线上下载：`http://www.ming56.cn:9020/download`）。仅开发前端界面无需配置 Android 环境。
+- 现有安装包：`../交付成果/APP/口腔随访-1.3.10.apk`（线上下载：`http://www.ming56.cn:9020/download`）。仅开发前端界面无需配置 Android 环境。
 - 自行打包环境要求：Node.js 24、Java 21、Android SDK（API 36 及对应 Build-Tools）。
 
 打包步骤：

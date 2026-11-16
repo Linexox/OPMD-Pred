@@ -130,7 +130,10 @@ def compare_saved_runs(current, previous, source_visit_id='', source_revision=No
     if sa.get('format') != 'model-input-sha-v1' or sb.get('format') != sa['format']:
         return unavailable('这条旧分析未记录当时实际使用的资料，暂时无法对照')
     changes = []
-    for name, label in INPUT_LABELS.items():
+    input_labels = dict(INPUT_LABELS)
+    if 'cell_images' in sa.get('modalities', {}) or 'cell_images' in sb.get('modalities', {}):
+        input_labels['cell_images'] = '细胞显微图'
+    for name, label in input_labels.items():
         a, b = sa.get('modalities', {}).get(name), sb.get('modalities', {}).get(name)
         if not a or not b or not a.get('sha256') or not b.get('sha256'):
             return unavailable('实际输入记录不完整，无法确认资料变化')
